@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canlı Düğün & Halay Oyunu</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #1a0b14;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stage-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 56.25vh;
+    max-height: 177.78vw;
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    box-shadow: 0 0 50px rgba(0,0,0,0.8);
+    background: #f6e7d8;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  /* Sol Üst Takı Listesi */
+  #taki-panel {
+    position: absolute;
+    top: 18px;
+    left: 14px;
+    width: 185px;
+    background: rgba(58, 18, 36, 0.78);
+    backdrop-filter: blur(6px);
+    border: 1.5px solid rgba(255, 215, 130, 0.65);
+    border-radius: 14px;
+    padding: 10px 12px;
+    color: #fff;
+    z-index: 10;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+  }
+  #taki-panel h3 {
+    font-size: 13px;
+    color: #ffd778;
+    margin-bottom: 7px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    letter-spacing: 0.3px;
+  }
+  .taki-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    padding: 3px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .taki-row:last-of-type { border-bottom: none; }
+  .taki-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 120px;
+  }
+  .taki-pts {
+    color: #7dd3fc;
+    font-weight: 700;
+    font-size: 11px;
+  }
+  #taki-total {
+    margin-top: 6px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(255,215,130,0.35);
+    font-size: 11px;
+    color: #fde68a;
+    text-align: center;
+  }
+  /* Sağ Üst Tempo & Ayar Butonu */
+  #top-right {
+    position: absolute;
+    top: 18px;
+    right: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 12;
+  }
+  #tempo-ring {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: rgba(58, 18, 36, 0.82);
+    border: 2.5px solid #fbbf24;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+  }
+  #tempo-ring span.num { font-size: 15px; font-weight: 800; color: #fde047; line-height: 1; }
+  #tempo-ring span.lbl { font-size: 9.5px; color: #f9a8d4; margin-top: 2px; }
+  #gear-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,215,130,0.8);
+    background: rgba(58, 18, 36, 0.85);
+    color: #ffd778;
+    font-size: 17px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Şeffaf & Otomatik Kaybolan Bildirim */
+  #toast-banner {
+    position: absolute;
+    top: 29%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(45, 14, 28, 0.58);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 223, 145, 0.65);
+    color: #fff8e7;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 11;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+  }
+  #toast-banner.show { opacity: 1; }
+  /* Alt Komut Çubuğu */
+  #bottom-bar {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  #cmd-hint {
+    font-size: 11px;
+    color: #fff;
+    background: rgba(40, 12, 24, 0.65);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+  #join-pill {
+    background: linear-gradient(90deg, #9d174d, #be185d, #9d174d);
+    border: 1.5px solid #fcd34d;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 7px 20px;
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.35);
+  }
+  /* Ayar ve Test Paneli */
+  #settings-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(20, 6, 12, 0.86);
+    backdrop-filter: blur(6px);
+    z-index: 30;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  #settings-modal.open { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 360px;
+    max-height: 88%;
+    overflow-y: auto;
+    background: #2b101c;
+    border: 1.5px solid #fbbf24;
+    border-radius: 16px;
+    padding: 16px;
+    color: #fff;
+    font-size: 12px;
+  }
+  .modal-box h4 { font-size: 15px; color: #fde047; margin-bottom: 10px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; margin-bottom: 4px; color: #f9a8d4; font-weight: 600; }
+  .field input, .field select {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid #9d174d;
+    background: #17070e;
+    color: #fff;
+    font-size: 12px;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button.act {
+    padding: 7px 11px;
+    border-radius: 8px;
+    border: none;
+    font-weight: 700;
+    font-size: 11.5px;
+    cursor: pointer;
+    background: #db2777;
+    color: #fff;
+  }
+  button.act.gold { background: #eab308; color: #1f1300; }
+  button.act.sec { background: #4b2436; color: #fbcfe8; }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="gameCanvas" width="1080" height="1920"></canvas>
+
+  <div id="taki-panel">
+    <h3>💛 Takı Listesi</h3>
+    <div id="taki-rows"></div>
+    <div id="taki-total">💛 Takılar: <span id="total-gold">0</span> altın</div>
+  </div>
+
+  <div id="top-right">
+    <div id="tempo-ring">
+      <span class="num" id="tempo-val">40</span>
+      <span class="lbl">Tempo</span>
+    </div>
+    <button id="gear-btn" title="Ayarlar & Test">⚙️</button>
+  </div>
+
+  <div id="toast-banner"></div>
+
+  <div id="bottom-bar">
+    <div id="cmd-hint">kız / erkek yazınca kıyafet değişir • oyna yazınca zıplar</div>
+    <div id="join-pill">💬 Yorum yaz, halaya katıl!</div>
+  </div>
+
+  <div id="settings-modal">
+    <div class="modal-box">
+      <h4>Canlı Yayın Köprüsü & Test</h4>
+      <div class="field">
+        <label>WebSocket Köprü Adresi (TikFinity / IndoFinity)</label>
+        <input type="text" id="ws-url" value="ws://localhost:21213">
+        <div style="margin-top:5px;font-size:11px;color:#cbd5e1;" id="ws-status">Durum: Bağlı Değil</div>
+      </div>
+      <div class="btn-row">
+        <button class="act gold" id="btn-connect">Köprüye Bağlan</button>
+        <button class="act sec" id="btn-close-modal">Yayına Dön</button>
+      </div>
+
+      <hr style="border-color:rgba(255,255,255,0.12);margin:12px 0;">
+      <div class="field">
+        <label>Hızlı Test (Kamera 5 sn Odak & Roller)</label>
+        <div class="btn-row">
+          <button class="act" onclick="simJoin()">+ İzleyici Kat</button>
+          <button class="act" onclick="simGift('gelin')">👰 Gelin Hediyesi</button>
+          <button class="act" onclick="simGift('damat')">🤵 Damat Hediyesi</button>
+          <button class="act" onclick="simGift('halaybasi')">🚩 Halay Başı</button>
+          <button class="act" onclick="simGift('davulcu')">🥁 Davulcu</button>
+          <button class="act" onclick="simGift('zurnaci')">🎶 Zurnacı</button>
+          <button class="act" onclick="simGift('solist')">🎤 Solist</button>
+          <button class="act sec" onclick="simGender()">♂/♀ Cinsiyet</button>
+          <button class="act sec" onclick="simChat()">💬 Sohbet</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 1080, H = 1920;
+
+const state = {
+  time: 0,
+  tempo: 40,
+  totalGold: 0,
+  users: new Map(),
+  bride: null,
+  groom: null,
+  musicians: { davulcu: null, zurnaci: null, solist: null },
+  camera: { x: W / 2, y: H * 0.58, zoom: 1, focusUser: null, until: 0 },
+  particles: [],
+  toastTimer: null
+};
+
+const sampleNames = ['Zeynep', 'Koray', 'Havva K.', 'Furkan Y.', 'Serkan', 'Cansu D.', 'Feride_62', 'Recep A.', 'Hatice A.', 'İbrahim A.', 'Ramazan', 'Dilan K.'];
+let sampleIdx = 0;
+
+function showToast(text) {
+  const el = document.getElementById('toast-banner');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function focusOnUser(user, seconds = 5) {
+  if (!user) return;
+  state.camera.focusUser = user;
+  state.camera.until = performance.now() + seconds * 1000;
+}
+
+function getOrCreateUser(name, gender = null) {
+  let u = state.users.get(name);
+  if (!u) {
+    const isFemale = gender !== null ? gender === 'f' : (name.toLowerCase().endsWith('a') || name.includes('Zeynep') || name.includes('Havva') || name.includes('Cansu') || name.includes('Feride') || name.includes('Hatice') || name.includes('Dilan'));
+    u = {
+      name,
+      gender: isFemale ? 'f' : 'm',
+      role: 'dancer',
+      points: 0,
+      chatText: '',
+      chatUntil: 0,
+      jumpUntil: 0,
+      skin: isFemale ? '#f5cba7' : '#e0ac69',
+      outfitColor: isFemale ? ['#ec4899', '#a855f7', '#f43f5e', '#14b8a6'][state.users.size % 4] : ['#2563eb', '#059669', '#d97706', '#4f46e5'][state.users.size % 4],
+      x: W / 2,
+      y: H * 0.64
+    };
+    state.users.set(name, u);
+    assignAutoInitialRoles(u);
+    showToast(`🎉 ${u.name} halaya katıldı!`);
+  }
+  return u;
+}
+
+function assignAutoInitialRoles(u) {
+  if (!state.musicians.davulcu) { setRole(u, 'davulcu', false); return; }
+  if (!state.musicians.zurnaci) { setRole(u, 'zurnaci', false); return; }
+  if (!state.musicians.solist) { setRole(u, 'solist', false); return; }
+  if (!state.bride && u.gender === 'f') { setRole(u, 'gelin', false); return; }
+  if (!state.groom && u.gender === 'm') { setRole(u, 'damat', false); return; }
+}
+
+function setRole(user, role, withFocus = true) {
+  if (role === 'gelin') {
+    if (state.bride && state.bride !== user) state.bride.role = 'dancer';
+    state.bride = user; user.gender = 'f'; user.role = 'gelin';
+  } else if (role === 'damat') {
+    if (state.groom && state.groom !== user) state.groom.role = 'dancer';
+    state.groom = user; user.gender = 'm'; user.role = 'damat';
+  } else if (role === 'davulcu' || role === 'zurnaci' || role === 'solist') {
+    const prev = state.musicians[role];
+    if (prev && prev !== user) prev.role = 'dancer';
+    state.musicians[role] = user;
+    user.role = role;
+  } else {
+    user.role = role;
+  }
+  if (withFocus) {
+    const roleNames = { gelin: 'Gelin', damat: 'Damat', halaybasi: 'Halay Başı', davulcu: 'Davulcu', zurnaci: 'Zurnacı', solist: 'Solist' };
+    showToast(`✨ ${user.name} yeni ${roleNames[role] || role} oldu!`);
+    focusOnUser(user, 5);
+  }
+  updateLeaderboard();
+}
+
+function handleChatMessage(username, text) {
+  const u = getOrCreateUser(username);
+  const low = text.toLowerCase().trim();
+  if (low === 'kız' || low === 'kiz' || low === 'kadın' || low === 'kadin') {
+    u.gender = 'f';
+    u.outfitColor = '#ec4899';
+    showToast(`👗 ${u.name} kadın kıyafetine geçti!`);
+  } else if (low === 'erkek') {
+    u.gender = 'm';
+    u.outfitColor = '#2563eb';
+    showToast(`👔 ${u.name} erkek kıyafetine geçti!`);
+  }
+  if (low.includes('oyna') || low.includes('zıpla') || low.includes('zipla')) {
+    u.jumpUntil = performance.now() + 1800;
+  }
+  u.chatText = text.slice(0, 36);
+  u.chatUntil = performance.now() + 3500;
+  state.tempo = Math.min(99, state.tempo + 1);
+  updateTempoUI();
+}
+
+function handleGift(username, giftName = 'Takı', diamonds = 10, forcedRole = null) {
+  const u = getOrCreateUser(username);
+  const pts = Math.max(1, Number(diamonds) || 10);
+  u.points += pts;
+  state.totalGold += pts;
+  state.tempo = Math.min(99, state.tempo + 5);
+  spawnConfetti(u.x, u.y - 60);
+
+  let targetRole = forcedRole;
+  if (!targetRole) {
+    const g = giftName.toLowerCase();
+    if (g.includes('gelin') || g.includes('rose') || g.includes('gül')) targetRole = 'gelin';
+    else if (g.includes('damat') || g.includes('lion') || g.includes('aslan')) targetRole = 'damat';
+    else if (g.includes('halay') || g.includes('mendil')) targetRole = 'halaybasi';
+    else if (g.includes('davul')) targetRole = 'davulcu';
+    else if (g.includes('zurna')) targetRole = 'zurnaci';
+    else if (g.includes('solist') || g.includes('mikrofon')) targetRole = 'solist';
+  }
+
+  if (targetRole) {
+    setRole(u, targetRole, true);
+  } else {
+    showToast(`🎁 ${u.name} ${giftName} (+${pts}) taktı!`);
+    focusOnUser(u, 5);
+  }
+  updateLeaderboard();
+  updateTempoUI();
+}
+
+function updateLeaderboard() {
+  const sorted = Array.from(state.users.values()).sort((a, b) => b.points - a.points).slice(0, 5);
+  const rowsEl = document.getElementById('taki-rows');
+  const medals = ['🥇', '🥈', '🥉', '4', '5'];
+  rowsEl.innerHTML = sorted.map((u, i) => {
+    const badge = u.role === 'gelin' ? '👰' : u.role === 'damat' ? '🤵' : u.role === 'halaybasi' ? '🚩' : u.role === 'davulcu' ? '🥁' : u.role === 'zurnaci' ? '🎶' : u.role === 'solist' ? '🎤' : '';
+    return `<div class="taki-row">
+      <div class="taki-left"><span>${medals[i]}</span><span>${u.name}</span><span>${badge}</span></div>
+      <span class="taki-pts">${u.points} 💎</span>
+    </div>`;
+  }).join('');
+  document.getElementById('total-gold').textContent = state.totalGold;
+}
+
+function updateTempoUI() {
+  document.getElementById('tempo-val').textContent = Math.round(state.tempo);
+}
+
+function spawnConfetti(x, y) {
+  const colors = ['#fbbf24', '#f472b6', '#38bdf8', '#a78bfa', '#ef4444'];
+  for (let i = 0; i < 24; i++) {
+    state.particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 8,
+      vy: -3 - Math.random() * 6,
+      size: 6 + Math.random() * 6,
+      color: colors[i % colors.length],
+      life: 1.0
+    });
+  }
+}
+
+function drawSalonBackground() {
+  // Aydınlık şampanya & bordo düğün salonu
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#5a1e38');
+  bg.addColorStop(0.32, '#8b3a56');
+  bg.addColorStop(0.33, '#f7e6d5');
+  bg.addColorStop(1, '#ecd2b8');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Üst ışıklar ve avizeler
+  [230, 850].forEach(lx => {
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(lx, 120, 26, 0, Math.PI * 2);
+    ctx.fill();
+    const glow = ctx.createRadialGradient(lx, 120, 10, lx, 120, 190);
+    glow.addColorStop(0, 'rgba(255,235,150,0.45)');
+    glow.addColorStop(1, 'rgba(255,235,150,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, 120, 190, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Çiçek Takı (Orta Üst)
+  const archX = W / 2, archY = 470, archR = 175;
+  ctx.strokeStyle = '#ffd782';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(archX, archY, archR, Math.PI, 0);
+  ctx.stroke();
+
+  for (let a = Math.PI; a <= 0.01; a += 0.14) {
+    const fx = archX + Math.cos(a) * archR;
+    const fy = archY + Math.sin(a) * archR;
+    ctx.fillStyle = Math.sin(a * 5) > 0 ? '#f472b6' : '#fff5f7';
+    ctx.beginPath();
+    ctx.arc(fx, fy, 16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = '#fff8eb';
+  ctx.font = 'italic bold 44px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Mutluluklar', archX, archY - 45);
+
+  const bName = state.bride ? state.bride.name : 'Zeynep';
+  const gName = state.groom ? state.groom.name : 'Koray';
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText(`${bName} ❤️ ${gName}`, archX, archY + 10);
+
+  // Kırmızı Düğün Halısı
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.moveTo(410, 620);
+  ctx.lineTo(670, 620);
+  ctx.lineTo(840, 1520);
+  ctx.lineTo(240, 1520);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Halay Çemberi Zemini
+  ctx.strokeStyle = 'rgba(185, 28, 28, 0.25)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(W / 2, 1210, 310, 145, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawCharacter(u, x, y, scale = 1, rightNeighbor = null, isHalayMember = false) {
+  u.x = x;
+  u.y = y;
+  const beat = Math.abs(Math.sin(state.time * (0.07 + state.tempo * 0.0012)));
+  const shoulderShake = Math.sin(state.time * 0.22) * (isHalayMember ? 5 : 2);
+  const jumpOffset = performance.now() < u.jumpUntil ? -Math.abs(Math.sin(state.time * 0.25)) * 38 : 0;
+  const py = y - beat * 10 + jumpOffset;
+
+  ctx.save();
+  ctx.translate(x, py);
+  ctx.scale(scale, scale);
+
+  // Gölge
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(0, 48 + beat * 10, 26, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bacaklar (Kürt halayı 3 ileri 1 geri ritim ayak sekmesi)
+  const stepA = Math.sin(state.time * 0.14) * 10;
+  const stepB = -stepA;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-8, 20); ctx.lineTo(-10 + stepA, 46);
+  ctx.moveTo(8, 20);  ctx.lineTo(10 + stepB, 46);
+  ctx.stroke();
+
+  // Gövde / Kıyafet
+  ctx.fillStyle = u.role === 'gelin' ? '#ffffff' : u.role === 'damat' ? '#111827' : u.outfitColor;
+  ctx.beginPath();
+  if (u.gender === 'f' || u.role === 'gelin') {
+    ctx.moveTo(-14, -8); ctx.lineTo(14, -8); ctx.lineTo(24, 28); ctx.lineTo(-24, 28);
+  } else {
+    ctx.roundRect(-16, -10, 32, 34, 8);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Kafa
+  ctx.fillStyle = u.skin;
+  ctx.beginPath();
+  ctx.arc(0, -24 + shoulderShake * 0.4, 17, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Saç / Duvak / Şapka
+  if (u.role === 'gelin') {
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(0, -26, 22, Math.PI, 0);
+    ctx.lineTo(28, 12); ctx.lineTo(-28, 12);
+    ctx.closePath();
+    ctx.fill();
+  } else if (u.gender === 'f') {
+    ctx.fillStyle = '#451a03';
+    ctx.beginPath();
+    ctx.arc(0, -27, 18, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.arc(0, -28, 17.5, Math.PI, 0);
+    ctx.fill();
+  }
+
+  // Gözler
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.arc(-6, -23 + shoulderShake * 0.4, 2.5, 0, Math.PI * 2);
+  ctx.arc(6, -23 + shoulderShake * 0.4, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Müzisyen Aksesuarları
+  if (u.role === 'davulcu') {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 24, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  } else if (u.role === 'zurnaci') {
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.moveTo(14, -4); ctx.lineTo(42, -16); ctx.lineTo(44, -8); ctx.lineTo(15, 2);
+    ctx.fill();
+  } else if (u.role === 'solist') {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(18, -14, 3, 42);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(19.5, -17, 5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (u.role === 'halaybasi') {
+    // Kırmızı halay mendili
+    const wave = Math.sin(state.time * 0.25) * 10;
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(-22, -12);
+    ctx.lineTo(-48, -26 + wave);
+    ctx.lineTo(-42, -8 + wave);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.restore();
+
+  // Omuz hizası serçe parmak halay tutuşu
+  if (isHalayMember && rightNeighbor) {
+    ctx.strokeStyle = u.skin;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + 14, py - 4 + shoulderShake);
+    ctx.quadraticCurveTo((x + rightNeighbor.x) / 2, (py + rightNeighbor.y) / 2 - 14 + shoulderShake, rightNeighbor.x - 14, rightNeighbor.y - 4);
+    ctx.stroke();
+  }
+
+  // İsim & Rol Etiketi
+  const roleTag = u.role === 'gelin' ? '👰 ' : u.role === 'damat' ? '🤵 ' : u.role === 'halaybasi' ? '🚩 ' : u.role === 'davulcu' ? '🥁 ' : u.role === 'zurnaci' ? '🎶 ' : u.role === 'solist' ? '🎤 ' : '';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  const label = `${roleTag}${u.name}`;
+  const tw = ctx.measureText(label).width + 18;
+  ctx.fillStyle = 'rgba(35, 10, 22, 0.78)';
+  ctx.beginPath();
+  ctx.roundRect(x - tw / 2, py - 74, tw, 28, 10);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillText(label, x, py - 53);
+
+  // Sohbet Balonu
+  if (u.chatText && performance.now() < u.chatUntil) {
+    const bw = Math.min(320, Math.max(120, ctx.measureText(u.chatText).width + 24));
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(x - bw / 2, py - 114, bw, 32, 12);
+    ctx.fill();
+    ctx.fillStyle = '#1f2937';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(u.chatText, x, py - 92);
+  }
+}
+
+function render() {
+  state.time += 1;
+  state.tempo = Math.max(35, state.tempo - 0.015);
+  updateTempoUI();
+
+  // Kamera hedefi (5 saniyelik odaklanma veya yumuşak gezinme)
+  let targetX = W / 2, targetY = H * 0.58, targetZoom = 1;
+  if (state.camera.focusUser && performance.now() < state.camera.until) {
+    targetX = state.camera.focusUser.x;
+    targetY = state.camera.focusUser.y - 40;
+    targetZoom = 1.35;
+  } else {
+    state.camera.focusUser = null;
+    targetX = W / 2 + Math.sin(state.time * 0.012) * 90;
+    targetY = H * 0.58 + Math.cos(state.time * 0.01) * 45;
+    targetZoom = 1.04 + Math.sin(state.time * 0.015) * 0.04;
+  }
+  state.camera.x += (targetX - state.camera.x) * 0.08;
+  state.camera.y += (targetY - state.camera.y) * 0.08;
+  state.camera.zoom += (targetZoom - state.camera.zoom) * 0.08;
+
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(state.camera.zoom, state.camera.zoom);
+  ctx.translate(-state.camera.x, -state.camera.y);
+
+  drawSalonBackground();
+
+  // Orkestra (Davulcu, Solist, Zurnacı)
+  if (state.musicians.davulcu) drawCharacter(state.musicians.davulcu, 320, 740, 1.05);
+  if (state.musicians.solist)  drawCharacter(state.musicians.solist, 540, 710, 1.08);
+  if (state.musicians.zurnaci) drawCharacter(state.musicians.zurnaci, 760, 740, 1.05);
+
+  // Merkezde Gelin & Damat
+  if (state.bride) drawCharacter(state.bride, 475, 1210, 1.12);
+  if (state.groom) drawCharacter(state.groom, 605, 1210, 1.12);
+
+  // Çember Halay Ekibi
+  const dancers = Array.from(state.users.values()).filter(u => !['davulcu', 'zurnaci', 'solist', 'gelin', 'damat'].includes(u.role));
+  const count = Math.max(dancers.length, 1);
+  const angleOffset = state.time * (0.008 + state.tempo * 0.00015);
+  const circleNodes = dancers.map((u, idx) => {
+    const ang = angleOffset + (idx / count) * Math.PI * 2;
+    return {
+      u,
+      x: W / 2 + Math.cos(ang) * 310,
+      y: 1210 + Math.sin(ang) * 145
+    };
+  });
+
+  // Derinliğe göre sırala ama komşu tutuş için referans koru
+  const sortedNodes = [...circleNodes].sort((a, b) => a.y - b.y);
+  sortedNodes.forEach((node, i) => {
+    const nextNode = sortedNodes[i + 1] || null;
+    drawCharacter(node.u, node.x, node.y, 1.0, nextNode ? nextNode.u : null, true);
+  });
+
+  // Konfeti parçacıkları
+  state.particles = state.particles.filter(p => p.life > 0);
+  state.particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.22;
+    p.life -= 0.02;
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size * 0.6);
+    ctx.globalAlpha = 1;
+  });
+
+  ctx.restore();
+  requestAnimationFrame(render);
+}
+
+// WebSocket Köprüsü (TikFinity / IndoFinity)
+let socket = null;
+function connectBridge() {
+  const url = document.getElementById('ws-url').value.trim();
+  const statusEl = document.getElementById('ws-status');
+  if (socket) socket.close();
+  try {
+    socket = new WebSocket(url);
+    statusEl.textContent = 'Durum: Bağlanıyor...';
+    socket.onopen = () => {
+      statusEl.textContent = 'Durum: Bağlı ✅';
+      showToast('🔗 Canlı yayın köprüsü bağlandı!');
+    };
+    socket.onclose = () => {
+      statusEl.textContent = 'Durum: Bağlantı Kapalı';
+    };
+    socket.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const evName = msg.event || msg.type || '';
+        const data = msg.data || msg;
+        const user = data.nickname || data.uniqueId || data.user || 'İzleyici';
+        if (evName.includes('chat')) {
+          handleChatMessage(user, data.comment || data.message || '');
+        } else if (evName.includes('gift')) {
+          handleGift(user, data.giftName || 'Hediye', data.diamondCount || data.repeatCount || 10);
+        } else if (evName.includes('member') || evName.includes('join')) {
+          getOrCreateUser(user);
+        }
+      } catch (_) {}
+    };
+  } catch (_) {
+    statusEl.textContent = 'Durum: Adres Hatalı';
+  }
+}
+
+// Hızlı Test Yardımcıları
+function simJoin() {
+  const name = sampleNames[sampleIdx % sampleNames.length] + (sampleIdx >= sampleNames.length ? `_${sampleIdx}` : '');
+  sampleIdx++;
+  getOrCreateUser(name);
+}
+function simGift(role) {
+  const name = sampleNames[sampleIdx % sampleNames.length];
+  sampleIdx++;
+  handleGift(name, role.toUpperCase() + ' Hediyesi', 50, role);
+}
+function simGender() {
+  const arr = Array.from(state.users.values());
+  if (!arr.length) return simJoin();
+  const u = arr[arr.length - 1];
+  handleChatMessage(u.name, u.gender === 'f' ? 'erkek' : 'kız');
+}
+function simChat() {
+  const arr = Array.from(state.users.values());
+  if (!arr.length) return simJoin();
+  const u = arr[arr.length - 1];
+  const phrases = ['Halay coşsun!', 'oyna oyna!', 'Harika düğün!', 'Delilo zamanı!'];
+  handleChatMessage(u.name, phrases[sampleIdx % phrases.length]);
+  sampleIdx++;
+}
+
+// UI Olayları
+document.getElementById('gear-btn').addEventListener('click', () => {
+  document.getElementById('settings-modal').classList.add('open');
+});
+document.getElementById('btn-close-modal').addEventListener('click', () => {
+  document.getElementById('settings-modal').classList.remove('open');
+});
+document.getElementById('btn-connect').addEventListener('click', connectBridge);
+
+// Başlangıç Kadrosu
+['Havva K.', 'Solist Baran', 'Zurnacı Ali', 'Zeynep', 'Koray', 'Furkan Y.', 'Serkan', 'Cansu D.', 'Feride_62', 'Recep A.'].forEach((n, i) => {
+  const u = getOrCreateUser(n, ['Havva K.', 'Zeynep', 'Cansu D.', 'Feride_62'].includes(n) ? 'f' : 'm');
+  u.points = (10 - i) * 15;
+  state.totalGold += u.points;
+});
+updateLeaderboard();
+render();
+</script>
+</body>
+</html>
